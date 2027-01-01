@@ -5,7 +5,7 @@ A separate Android add-on for Ajitpal's Dynamic Island app. It provides a local 
 ## Current scope
 - Separate application ID: `io.lousic.sofascoreisland`
 - Android min SDK 31 / target SDK 35
-- Dynamic Island module SDK dependency: `com.github.ajitpal.dynamic-island-android:module-sdk:v2.3.0`
+- Dynamic Island module SDK dependency: `com.github.ajitpal.dynamic-island-android:module-sdk:v2.4.2`
 - No permissions, ads, analytics, trackers, or network requests
 - Stores the selected match locally and posts a card when the module connects or its tool is tapped
 
