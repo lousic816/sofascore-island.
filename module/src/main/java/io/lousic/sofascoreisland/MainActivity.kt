@@ -1,29 +1,62 @@
 package io.lousic.sofascoreisland
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.Button
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import com.ajit.dynamicisland.sdk.IslandModuleService
 
-/** Local one-match editor. Live SofaScore data is not connected in this starter version. */
+/**
+ * Match selection is initiated in SofaScore itself: share a match to this module.
+ * We deliberately do not scrape SofaScore pages or call undocumented endpoints.
+ */
 class MainActivity : Activity() {
-    private lateinit var home: EditText
-    private lateinit var away: EditText
-    private lateinit var score: EditText
-    private lateinit var clock: EditText
-    private lateinit var status: EditText
+    private lateinit var selectedMatch: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val p = getSharedPreferences(PREFS, MODE_PRIVATE)
+        handleSharedMatch(intent)
+        render()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleSharedMatch(intent)
+        render()
+    }
+
+    private fun handleSharedMatch(incoming: Intent?) {
+        if (incoming?.action != Intent.ACTION_SEND) return
+        val shared = incoming.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+        if (shared.isBlank()) {
+            Toast.makeText(this, "No SofaScore match link was shared.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val url = Regex("https?://\\S+", RegexOption.IGNORE_CASE).find(shared)?.value?.trimEnd('.', ',', ')', ']')
+        if (url == null || !url.contains("sofascore.com", ignoreCase = true)) {
+            Toast.makeText(this, "Share a match link from SofaScore.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val title = shared.replace(url, "").trim().ifBlank { "SofaScore match" }
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString(MATCH_TITLE, title)
+            .putString(MATCH_URL, url)
+            .apply()
+        Toast.makeText(this, "Match selected. Live data and team badges are not connected yet.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun render() {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val title = prefs.getString(MATCH_TITLE, null)
+        val url = prefs.getString(MATCH_URL, null)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(26), dp(22), dp(24))
+            setPadding(dp(22), dp(28), dp(22), dp(24))
             setBackgroundColor(0xFF0B1220.toInt())
         }
         root.addView(TextView(this).apply {
@@ -33,78 +66,78 @@ class MainActivity : Activity() {
             setTextColor(0xFF75A9FF.toInt())
         })
         root.addView(TextView(this).apply {
-            text = "Choose your match"
-            textSize = 27f
+            text = "Choose a match"
+            textSize = 28f
             setTextColor(0xFFFFFFFF.toInt())
-            setPadding(0, dp(8), 0, dp(4))
+            setPadding(0, dp(8), 0, dp(8))
         })
         root.addView(TextView(this).apply {
-            text = "Enter one match to pin. Automatic SofaScore live syncing is not enabled yet."
+            text = "Pick the match inside SofaScore, then use Share → Football Island. No typing team names or scores."
             textSize = 14f
             setTextColor(0xFFB8C5D8.toInt())
-            setPadding(0, 0, 0, dp(18))
+            setPadding(0, 0, 0, dp(20))
         })
-
-        home = field("Home team", p.getString(HOME, "") ?: "")
-        away = field("Away team", p.getString(AWAY, "") ?: "")
-        score = field("Score (example: 1 - 0)", p.getString(SCORE, "0 - 0") ?: "0 - 0")
-        clock = field("Match clock (example: 67')", p.getString(CLOCK, "Not started") ?: "Not started")
-        status = field("Status (LIVE / HALF-TIME / FULL-TIME)", p.getString(STATUS, "Scheduled") ?: "Scheduled")
-        listOf(home, away, score, clock, status).forEach { root.addView(it) }
-
         root.addView(Button(this).apply {
-            text = "SAVE & PIN MATCH"
+            text = "OPEN SOFASCORE"
             setOnClickListener {
-                val h = home.text.toString().trim()
-                val a = away.text.toString().trim()
-                if (h.isBlank() || a.isBlank()) {
-                    Toast.makeText(this@MainActivity, "Enter both team names first", Toast.LENGTH_SHORT).show()
-                    return@setOnClickListener
-                }
-                p.edit()
-                    .putString(HOME, h)
-                    .putString(AWAY, a)
-                    .putString(SCORE, score.text.toString().ifBlank { "0 - 0" })
-                    .putString(CLOCK, clock.text.toString().ifBlank { "Not started" })
-                    .putString(STATUS, status.text.toString().ifBlank { "Scheduled" })
-                    .apply()
-
-                (IslandModuleService.current as? SofaScoreIslandModule)?.refreshMatchCard()
-                Toast.makeText(this@MainActivity, "Match saved and sent to Dynamic Island.", Toast.LENGTH_LONG).show()
+                val launch = packageManager.getLaunchIntentForPackage("com.sofascore.results")
+                if (launch != null) startActivity(launch)
+                else startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.sofascore.com/")))
             }
-        }.apply { setTextColor(0xFFFFFFFF.toInt()) })
-
-        root.addView(TextView(this).apply {
-            text = "You can also tap the Show match shortcut in Dynamic Island to display the saved match again."
-            textSize = 12f
-            setTextColor(0xFF8293AA.toInt())
-            setPadding(0, dp(16), 0, 0)
         })
+        root.addView(TextView(this).apply {
+            text = "HOW TO SELECT"
+            textSize = 12f
+            letterSpacing = .12f
+            setTextColor(0xFF75A9FF.toInt())
+            setPadding(0, dp(22), 0, dp(8))
+        })
+        root.addView(TextView(this).apply {
+            text = "1. Open a match in SofaScore.\n2. Tap Share on that match.\n3. Choose Football Island.\n4. The shared match is saved here."
+            textSize = 15f
+            setLineSpacing(dp(5).toFloat(), 1f)
+            setTextColor(0xFFE5ECF7.toInt())
+        })
+        root.addView(TextView(this).apply {
+            text = "SELECTED MATCH"
+            textSize = 12f
+            letterSpacing = .12f
+            setTextColor(0xFF75A9FF.toInt())
+            setPadding(0, dp(26), 0, dp(8))
+        })
+        selectedMatch = TextView(this).apply {
+            text = title ?: "No match selected yet"
+            textSize = 18f
+            setTextColor(0xFFFFFFFF.toInt())
+        }
+        root.addView(selectedMatch)
+        root.addView(TextView(this).apply {
+            text = if (url != null) "SofaScore link saved. Live score, match clock and team logos still need an authorised data feed." else "Choose a match in SofaScore and share it here."
+            textSize = 13f
+            setTextColor(0xFF9EADC2.toInt())
+            setPadding(0, dp(8), 0, dp(14))
+        })
+        if (url != null) {
+            root.addView(Button(this).apply {
+                text = "OPEN SELECTED MATCH IN SOFASCORE"
+                setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            })
+            root.addView(Button(this).apply {
+                text = "CLEAR SELECTION"
+                setOnClickListener {
+                    prefs.edit().remove(MATCH_TITLE).remove(MATCH_URL).apply()
+                    render()
+                }
+            })
+        }
         setContentView(root)
     }
 
-    private fun field(hintText: String, value: String) = EditText(this).apply {
-        hint = hintText
-        setText(value)
-        textSize = 15f
-        setSingleLine(true)
-        setTextColor(0xFFFFFFFF.toInt())
-        setHintTextColor(0xFF8293AA.toInt())
-        setPadding(dp(12), dp(9), dp(12), dp(9))
-        backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF397BD8.toInt())
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)).apply {
-            bottomMargin = dp(8)
-        }
-    }
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     companion object {
         const val PREFS = "football_island_match"
-        const val HOME = "home"
-        const val AWAY = "away"
-        const val SCORE = "score"
-        const val CLOCK = "clock"
-        const val STATUS = "status"
+        const val MATCH_TITLE = "match_title"
+        const val MATCH_URL = "match_url"
     }
 }
