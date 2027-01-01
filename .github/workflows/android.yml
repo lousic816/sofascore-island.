@@ -15,6 +15,16 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Check out Dynamic Island SDK source
+        uses: actions/checkout@v4
+        with:
+          repository: ajitpal/dynamic-island-android
+          ref: v2.4.2
+          path: upstream-sdk
+
+      - name: Prepare local SDK module
+        run: cp -R upstream-sdk/module-sdk ./module-sdk
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
