@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Island · Football Match</string>
+    <string name="module_description">Choose and pin one football match to Dynamic Island. Live SofaScore syncing is not enabled in this starter build.</string>
+    <string name="developer">Lousic</string>
+</resources>
