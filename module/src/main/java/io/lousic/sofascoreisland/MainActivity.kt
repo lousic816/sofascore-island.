@@ -8,8 +8,9 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.ajit.dynamicisland.sdk.IslandModuleService
 
-/** Local match picker/editor. No third-party data is fetched in this initial build. */
+/** Local one-match editor. Live SofaScore data is not connected in this starter version. */
 class MainActivity : Activity() {
     private lateinit var home: EditText
     private lateinit var away: EditText
@@ -38,17 +39,19 @@ class MainActivity : Activity() {
             setPadding(0, dp(8), 0, dp(4))
         })
         root.addView(TextView(this).apply {
-            text = "This starter stores one match on your phone. Live SofaScore data is not connected yet."
+            text = "Enter one match to pin. Automatic SofaScore live syncing is not enabled yet."
             textSize = 14f
             setTextColor(0xFFB8C5D8.toInt())
             setPadding(0, 0, 0, dp(18))
         })
+
         home = field("Home team", p.getString(HOME, "") ?: "")
         away = field("Away team", p.getString(AWAY, "") ?: "")
         score = field("Score (example: 1 - 0)", p.getString(SCORE, "0 - 0") ?: "0 - 0")
         clock = field("Match clock (example: 67')", p.getString(CLOCK, "Not started") ?: "Not started")
-        status = field("Status (LIVE / HALF-TIME / FULL-TIME)", p.getString(STATUS, "Not started") ?: "Not started")
+        status = field("Status (LIVE / HALF-TIME / FULL-TIME)", p.getString(STATUS, "Scheduled") ?: "Scheduled")
         listOf(home, away, score, clock, status).forEach { root.addView(it) }
+
         root.addView(Button(this).apply {
             text = "SAVE & PIN MATCH"
             setOnClickListener {
@@ -58,15 +61,21 @@ class MainActivity : Activity() {
                     Toast.makeText(this@MainActivity, "Enter both team names first", Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
-                p.edit().putString(HOME, h).putString(AWAY, a)
+                p.edit()
+                    .putString(HOME, h)
+                    .putString(AWAY, a)
                     .putString(SCORE, score.text.toString().ifBlank { "0 - 0" })
                     .putString(CLOCK, clock.text.toString().ifBlank { "Not started" })
-                    .putString(STATUS, status.text.toString().ifBlank { "Scheduled" }).apply()
-                Toast.makeText(this@MainActivity, "Match saved. Open Dynamic Island → Modules → Show match.", Toast.LENGTH_LONG).show()
+                    .putString(STATUS, status.text.toString().ifBlank { "Scheduled" })
+                    .apply()
+
+                (IslandModuleService.current as? SofaScoreIslandModule)?.refreshMatchCard()
+                Toast.makeText(this@MainActivity, "Match saved and sent to Dynamic Island.", Toast.LENGTH_LONG).show()
             }
         }.apply { setTextColor(0xFFFFFFFF.toInt()) })
+
         root.addView(TextView(this).apply {
-            text = "Next stage: connect an authorized live-score provider, then add automatic score, clock and goal updates."
+            text = "You can also tap the Show match shortcut in Dynamic Island to display the saved match again."
             textSize = 12f
             setTextColor(0xFF8293AA.toInt())
             setPadding(0, dp(16), 0, 0)
