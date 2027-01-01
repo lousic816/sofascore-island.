@@ -5,10 +5,9 @@ import com.ajit.dynamicisland.sdk.IslandModuleService
 import com.ajit.dynamicisland.sdk.IslandTile
 import com.ajit.dynamicisland.sdk.ModuleTool
 
-/** Dynamic Island bridge for the locally selected football match. */
+/** Dynamic Island bridge for the match selected by sharing it from SofaScore. */
 class SofaScoreIslandModule : IslandModuleService() {
     override val tools = listOf(
-        // This tool invokes onToolTapped; it does not open the editor.
         ModuleTool("show_match", "Show match", R.drawable.ic_module),
         ModuleTool("edit_match", "Choose match", R.drawable.ic_module, MainActivity::class.java),
     )
@@ -23,31 +22,32 @@ class SofaScoreIslandModule : IslandModuleService() {
         if (toolId == "show_match") refreshMatchCard()
     }
 
-    /** Called after saving in the module's own screen, and when the Show match tool is tapped. */
     fun refreshMatchCard() {
         val prefs = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE)
-        val home = prefs.getString(MainActivity.HOME, "Choose a match") ?: "Choose a match"
-        val away = prefs.getString(MainActivity.AWAY, "") ?: ""
-        val score = prefs.getString(MainActivity.SCORE, "0 - 0") ?: "0 - 0"
-        val clock = prefs.getString(MainActivity.CLOCK, "Not started") ?: "Not started"
-        val status = prefs.getString(MainActivity.STATUS, "Select a match") ?: "Select a match"
-        val matchup = if (away.isBlank()) home else "$home  $score  $away"
+        val title = prefs.getString(MainActivity.MATCH_TITLE, null)
+        val url = prefs.getString(MainActivity.MATCH_URL, null)
+        val selected = title?.takeIf { it.isNotBlank() } ?: "Choose a match in SofaScore"
+        val description = if (url.isNullOrBlank()) {
+            "Open SofaScore, choose a match and share it to Football Island"
+        } else {
+            "Selected from SofaScore · live data not connected"
+        }
 
         island.postTile(
             IslandTile.Builder(this)
-                .title("Football match")
-                .text(if (away.isBlank()) "Open the module and choose a match" else "$matchup · $clock")
+                .title("Football Island")
+                .text(selected)
                 .icon(R.drawable.ic_module)
                 .activityAction("edit_match", "Choose", MainActivity::class.java)
                 .build()
         )
 
-        if (away.isNotBlank()) {
+        if (!url.isNullOrBlank()) {
             island.post(
                 IslandCard.Builder(this, "football_match")
-                    .title(matchup)
-                    .text("$status · $clock")
-                    .compact(score)
+                    .title(selected)
+                    .text(description)
+                    .compact("⚽")
                     .icon(R.drawable.ic_module)
                     .accent(0xFF1769E0.toInt())
                     .tapActivity(MainActivity::class.java)
